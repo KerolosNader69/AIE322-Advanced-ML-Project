@@ -1,0 +1,7 @@
+state_transition.png
+States reachable from the start state (row 0, col 0, fuel 15, mask 000) within 2 steps when following the greedy policy (Value Iteration on P, gamma = 0.95).
+The full diagram (thousands of states) is too large, so it is reduced to this 2-step horizon: 10 states, 14 edges. States at the horizon are drawn but not expanded.
+Only the greedy action's outgoing transitions are drawn, and every edge and probability is read from env.P (outcomes with the same next state are merged, so the greedy action 'right' from the start has probability 0.925 for the intended move).
+Node label = (row, col, fuel, mask); mask bit i is set once collectible i (index order in env.COLLECTIBLES) has been picked up.
+No terminal state (goal, hazard, fuel-out) is reachable within this horizon, so none appears; the drawing code double-borders them when present. 
+Regenerate with: python scripts/make_figures.py

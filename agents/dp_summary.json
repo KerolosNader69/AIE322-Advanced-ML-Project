@@ -1,0 +1,14 @@
+{
+  "sweeps": 41,
+  "V_start": 34.805921,
+  "training_time_s": 0.0553,
+  "gamma": 0.95,
+  "theta": 1e-06,
+  "eval_episodes": 1000,
+  "eval_seeds": "0..999",
+  "success_rate": 0.926,
+  "fuel_out_rate": 0.002,
+  "hazard_rate": 0.072,
+  "timeout_rate": 0.0,
+  "avg_reward": 79.618
+}
