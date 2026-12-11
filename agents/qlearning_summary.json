@@ -1,0 +1,75 @@
+{
+  "algorithm": "qlearning",
+  "alpha": 0.1,
+  "gamma": 0.95,
+  "eps_start": 1.0,
+  "eps_end": 0.05,
+  "n_episodes": 5000,
+  "decay_episodes": 4000,
+  "train_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "eval_seeds": "1000..1999",
+  "eval_episodes_per_seed": 1000,
+  "runs": [
+    {
+      "seed": 0,
+      "train_time_s": 0.2497,
+      "final_train_reward_last100": -0.49,
+      "success_rate": 0.581,
+      "fuel_out_rate": 0.269,
+      "hazard_rate": 0.15,
+      "timeout_rate": 0.0,
+      "avg_reward": 28.158
+    },
+    {
+      "seed": 1,
+      "train_time_s": 0.2597,
+      "final_train_reward_last100": -64.46,
+      "success_rate": 0.0,
+      "fuel_out_rate": 0.8,
+      "hazard_rate": 0.199,
+      "timeout_rate": 0.001,
+      "avg_reward": -69.326
+    },
+    {
+      "seed": 2,
+      "train_time_s": 0.2443,
+      "final_train_reward_last100": 5.73,
+      "success_rate": 0.448,
+      "fuel_out_rate": 0.443,
+      "hazard_rate": 0.109,
+      "timeout_rate": 0.0,
+      "avg_reward": 8.876
+    },
+    {
+      "seed": 3,
+      "train_time_s": 0.2515,
+      "final_train_reward_last100": 5.89,
+      "success_rate": 0.511,
+      "fuel_out_rate": 0.371,
+      "hazard_rate": 0.118,
+      "timeout_rate": 0.0,
+      "avg_reward": 19.27
+    },
+    {
+      "seed": 4,
+      "train_time_s": 0.2659,
+      "final_train_reward_last100": -1.74,
+      "success_rate": 0.481,
+      "fuel_out_rate": 0.425,
+      "hazard_rate": 0.094,
+      "timeout_rate": 0.0,
+      "avg_reward": 14.113
+    }
+  ],
+  "success_rate_mean": 0.4042,
+  "success_rate_std": 0.2068,
+  "avg_reward_mean": 0.218,
+  "train_time_mean_s": 0.2542,
+  "dp_benchmark_success_rate": 0.926
+}
