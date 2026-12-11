@@ -36,17 +36,17 @@ ALPHA = 0.1
 N_EPISODES = 5000
 DECAY_EPISODES = 4000   # epsilon reaches EPS_END at this episode, then stays there
 TRAIN_SEEDS = (0, 1, 2, 3, 4)
-EVAL_SEEDS = range(1000, 2000)
+EVAL_SEEDS = range(1000, 1100)   # 100 held-out episodes per seed (design protocol)
 
 
 class QLearningAgent:
     def __init__(self, env, gamma=GAMMA, alpha=ALPHA, eps_start=EPS_START, eps_end=EPS_END,
-                 n_episodes=N_EPISODES, decay_episodes=DECAY_EPISODES, seed=0):
+                 n_episodes=N_EPISODES, decay_episodes=DECAY_EPISODES, q_init=0.0, seed=0):
         self.env, self.gamma, self.alpha = env, gamma, alpha
         self.eps_start, self.eps_end = eps_start, eps_end
         self.n_episodes, self.decay_episodes = n_episodes, decay_episodes
         self.rng = np.random.default_rng(seed)
-        self.Q = np.zeros((env.n_states, env.n_actions))
+        self.Q = np.full((env.n_states, env.n_actions), float(q_init))
         self.episode_rewards = []   # total reward per training episode
         self.train_time = None      # wall-clock seconds
 
@@ -137,7 +137,7 @@ def main():
     summary = {"algorithm": "qlearning", "alpha": ALPHA, "gamma": GAMMA,
                "eps_start": EPS_START, "eps_end": EPS_END, "n_episodes": N_EPISODES,
                "decay_episodes": DECAY_EPISODES, "train_seeds": list(TRAIN_SEEDS),
-               "eval_seeds": "1000..1999", "eval_episodes_per_seed": len(EVAL_SEEDS),
+               "eval_seeds": "1000..1099", "eval_episodes_per_seed": len(EVAL_SEEDS),
                "runs": runs,
                "success_rate_mean": round(float(np.mean(rates)), 4),
                "success_rate_std": round(float(np.std(rates)), 4),

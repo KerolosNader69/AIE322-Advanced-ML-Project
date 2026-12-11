@@ -1,0 +1,345 @@
+{
+  "eval_seeds": "1000..1099",
+  "episodes_per_seed": 100,
+  "train_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "methods": {
+    "Value Iteration": {
+      "per_seed": [
+        {
+          "success_rate": 0.91,
+          "fuel_out_rate": 0.0,
+          "hazard_rate": 0.09,
+          "timeout_rate": 0.0,
+          "avg_reward": 77.39
+        },
+        {
+          "success_rate": 0.91,
+          "fuel_out_rate": 0.0,
+          "hazard_rate": 0.09,
+          "timeout_rate": 0.0,
+          "avg_reward": 77.39
+        },
+        {
+          "success_rate": 0.91,
+          "fuel_out_rate": 0.0,
+          "hazard_rate": 0.09,
+          "timeout_rate": 0.0,
+          "avg_reward": 77.39
+        },
+        {
+          "success_rate": 0.91,
+          "fuel_out_rate": 0.0,
+          "hazard_rate": 0.09,
+          "timeout_rate": 0.0,
+          "avg_reward": 77.39
+        },
+        {
+          "success_rate": 0.91,
+          "fuel_out_rate": 0.0,
+          "hazard_rate": 0.09,
+          "timeout_rate": 0.0,
+          "avg_reward": 77.39
+        }
+      ],
+      "summary": {
+        "success_rate": {
+          "mean": 0.9099999999999999,
+          "std": 1.1102230246251565e-16
+        },
+        "avg_reward": {
+          "mean": 77.39,
+          "std": 0.0
+        },
+        "fuel_out_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "hazard_rate": {
+          "mean": 0.09,
+          "std": 0.0
+        },
+        "timeout_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "training_time_s": [
+        0.025
+      ]
+    },
+    "Q-learning": {
+      "per_seed": [
+        {
+          "success_rate": 0.51,
+          "fuel_out_rate": 0.31,
+          "hazard_rate": 0.18,
+          "timeout_rate": 0.0,
+          "avg_reward": 17.66
+        },
+        {
+          "success_rate": 0.0,
+          "fuel_out_rate": 0.82,
+          "hazard_rate": 0.18,
+          "timeout_rate": 0.0,
+          "avg_reward": -69.6
+        },
+        {
+          "success_rate": 0.47,
+          "fuel_out_rate": 0.38,
+          "hazard_rate": 0.15,
+          "timeout_rate": 0.0,
+          "avg_reward": 12.52
+        },
+        {
+          "success_rate": 0.54,
+          "fuel_out_rate": 0.28,
+          "hazard_rate": 0.18,
+          "timeout_rate": 0.0,
+          "avg_reward": 23.71
+        },
+        {
+          "success_rate": 0.48,
+          "fuel_out_rate": 0.4,
+          "hazard_rate": 0.12,
+          "timeout_rate": 0.0,
+          "avg_reward": 14.5
+        }
+      ],
+      "summary": {
+        "success_rate": {
+          "mean": 0.4,
+          "std": 0.20149441679609886
+        },
+        "avg_reward": {
+          "mean": -0.24200000000000016,
+          "std": 34.885261300440334
+        },
+        "fuel_out_rate": {
+          "mean": 0.438,
+          "std": 0.19599999999999998
+        },
+        "hazard_rate": {
+          "mean": 0.16199999999999998,
+          "std": 0.023999999999999997
+        },
+        "timeout_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "training_time_s": [
+        0.2465,
+        0.2597,
+        0.2452,
+        0.251,
+        0.2463
+      ]
+    },
+    "REINFORCE": {
+      "per_seed": [
+        {
+          "success_rate": 0.79,
+          "fuel_out_rate": 0.04,
+          "hazard_rate": 0.17,
+          "timeout_rate": 0.0,
+          "avg_reward": 50.83
+        },
+        {
+          "success_rate": 0.66,
+          "fuel_out_rate": 0.16,
+          "hazard_rate": 0.18,
+          "timeout_rate": 0.0,
+          "avg_reward": 26.7
+        },
+        {
+          "success_rate": 0.84,
+          "fuel_out_rate": 0.06,
+          "hazard_rate": 0.09,
+          "timeout_rate": 0.01,
+          "avg_reward": 55.41
+        },
+        {
+          "success_rate": 0.74,
+          "fuel_out_rate": 0.11,
+          "hazard_rate": 0.15,
+          "timeout_rate": 0.0,
+          "avg_reward": 39.26
+        },
+        {
+          "success_rate": 0.91,
+          "fuel_out_rate": 0.01,
+          "hazard_rate": 0.08,
+          "timeout_rate": 0.0,
+          "avg_reward": 68.86
+        }
+      ],
+      "summary": {
+        "success_rate": {
+          "mean": 0.788,
+          "std": 0.08518215775618741
+        },
+        "avg_reward": {
+          "mean": 48.212,
+          "std": 14.33812735331919
+        },
+        "fuel_out_rate": {
+          "mean": 0.076,
+          "std": 0.05314132102234569
+        },
+        "hazard_rate": {
+          "mean": 0.13399999999999998,
+          "std": 0.04127953488110059
+        },
+        "timeout_rate": {
+          "mean": 0.002,
+          "std": 0.004
+        }
+      },
+      "training_time_s": [
+        1.3799,
+        2.2,
+        1.4841,
+        1.4773,
+        1.193
+      ]
+    },
+    "Q-learning (20,000 episodes)": {
+      "per_seed": [
+        {
+          "success_rate": 0.81,
+          "fuel_out_rate": 0.06,
+          "hazard_rate": 0.13,
+          "timeout_rate": 0.0,
+          "avg_reward": 63.81
+        },
+        {
+          "success_rate": 0.83,
+          "fuel_out_rate": 0.06,
+          "hazard_rate": 0.11,
+          "timeout_rate": 0.0,
+          "avg_reward": 62.58
+        },
+        {
+          "success_rate": 0.71,
+          "fuel_out_rate": 0.09,
+          "hazard_rate": 0.18,
+          "timeout_rate": 0.02,
+          "avg_reward": 49.94
+        },
+        {
+          "success_rate": 0.75,
+          "fuel_out_rate": 0.15,
+          "hazard_rate": 0.1,
+          "timeout_rate": 0.0,
+          "avg_reward": 54.4
+        },
+        {
+          "success_rate": 0.68,
+          "fuel_out_rate": 0.2,
+          "hazard_rate": 0.12,
+          "timeout_rate": 0.0,
+          "avg_reward": 42.39
+        }
+      ],
+      "summary": {
+        "success_rate": {
+          "mean": 0.756,
+          "std": 0.05713142742834279
+        },
+        "avg_reward": {
+          "mean": 54.624,
+          "std": 7.991762258726169
+        },
+        "fuel_out_rate": {
+          "mean": 0.11200000000000002,
+          "std": 0.054918120870983925
+        },
+        "hazard_rate": {
+          "mean": 0.128,
+          "std": 0.027856776554368235
+        },
+        "timeout_rate": {
+          "mean": 0.004,
+          "std": 0.008
+        }
+      },
+      "training_time_s": [
+        1.2826,
+        1.1473,
+        1.0989,
+        1.1824,
+        1.4391
+      ]
+    },
+    "Random baseline": {
+      "per_seed": [
+        {
+          "success_rate": 0.0,
+          "fuel_out_rate": 0.5,
+          "hazard_rate": 0.5,
+          "timeout_rate": 0.0,
+          "avg_reward": -61.8
+        },
+        {
+          "success_rate": 0.0,
+          "fuel_out_rate": 0.65,
+          "hazard_rate": 0.35,
+          "timeout_rate": 0.0,
+          "avg_reward": -61.8
+        },
+        {
+          "success_rate": 0.0,
+          "fuel_out_rate": 0.6,
+          "hazard_rate": 0.4,
+          "timeout_rate": 0.0,
+          "avg_reward": -62.55
+        },
+        {
+          "success_rate": 0.0,
+          "fuel_out_rate": 0.75,
+          "hazard_rate": 0.25,
+          "timeout_rate": 0.0,
+          "avg_reward": -62.6
+        },
+        {
+          "success_rate": 0.0,
+          "fuel_out_rate": 0.7,
+          "hazard_rate": 0.3,
+          "timeout_rate": 0.0,
+          "avg_reward": -62.15
+        }
+      ],
+      "summary": {
+        "success_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        },
+        "avg_reward": {
+          "mean": -62.17999999999999,
+          "std": 0.3472751070837078
+        },
+        "fuel_out_rate": {
+          "mean": 0.64,
+          "std": 0.08602325267042626
+        },
+        "hazard_rate": {
+          "mean": 0.36,
+          "std": 0.08602325267042628
+        },
+        "timeout_rate": {
+          "mean": 0.0,
+          "std": 0.0
+        }
+      },
+      "training_time_s": [
+        null
+      ]
+    }
+  }
+}

@@ -11,8 +11,8 @@ After each full episode, with discounted returns G_t (gamma = 0.95) and a moving
 The baseline is updated after each episode: b <- beta * b + (1 - beta) * G_0 (beta = 0.9).
 The gradient step uses the gradient of log pi, so this is the standard REINFORCE-with-baseline.
 
-Hyperparameters (from the project spec): softmax over 8,192 states, lr = 0.01, moving-average
-baseline, 5,000 training episodes per seed. Reward per episode is logged.
+Hyperparameters: softmax over 8,192 states, lr = 0.02 (tuned from the spec default 0.01), moving-average
+baseline (beta = 0.9), 5,000 training episodes per seed. Reward per episode is logged.
 
 Evaluation uses the greedy (argmax) policy on evaluation seeds (1000 and up), never the training seeds.
 
@@ -32,11 +32,11 @@ from env import GAMMA, FuelNavigatorEnv  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUTCOMES = ("goal", "no_fuel", "hazard", "timeout")
 
-LR = 0.01
+LR = 0.02          # tuned on validation seeds 500-599 (spec default was 0.01; see scripts/tune_rl.py)
 BASELINE_BETA = 0.9
 N_EPISODES = 5000
 TRAIN_SEEDS = (0, 1, 2, 3, 4)
-EVAL_SEEDS = range(1000, 2000)
+EVAL_SEEDS = range(1000, 1100)   # 100 held-out episodes per seed (design protocol)
 
 
 class ReinforceAgent:
@@ -145,7 +145,7 @@ def main():
     rewards = [r["avg_reward"] for r in runs]
     summary = {"algorithm": "reinforce", "lr": LR, "gamma": GAMMA,
                "baseline_beta": BASELINE_BETA, "n_episodes": N_EPISODES,
-               "train_seeds": list(TRAIN_SEEDS), "eval_seeds": "1000..1999",
+               "train_seeds": list(TRAIN_SEEDS), "eval_seeds": "1000..1099",
                "eval_episodes_per_seed": len(EVAL_SEEDS),
                "runs": runs,
                "success_rate_mean": round(float(np.mean(rates)), 4),

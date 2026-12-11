@@ -44,9 +44,12 @@ An episode ends when the agent reaches the goal, enters a hazard, runs out of fu
 │   ├── dp.py               # Value Iteration
 │   ├── qlearning.py        # Q-learning
 │   └── reinforce.py        # REINFORCE policy gradient
-├── train.py                # Training loops and episode logs
-├── evaluate.py             # Greedy evaluation on held-out episodes
-└── viz.py                  # Pygame grid visualization
+├── evaluate.py             # Shared greedy evaluation for all methods (writes results/)
+├── viz.py                  # Pygame grid, fuel gauge and agent path
+├── scripts/
+│   ├── tune_rl.py          # Hyperparameter search on validation seeds
+│   └── make_convergence.py # Convergence plot from training logs
+└── tests/
 ```
 
 The structure above follows the project design. Update it if the repository uses different filenames or folders.
@@ -67,15 +70,14 @@ python -m pip install numpy pygame
 
 ## Running the Project
 
-The exact commands depend on the implementation. If the files follow the structure above, typical commands may look like:
-
 ```bash
-python train.py
-python evaluate.py
-python viz.py
+python -m agents.dp           # Value Iteration + its checks
+python -m agents.qlearning    # Q-learning, logs to agents/logs/
+python -m agents.reinforce    # REINFORCE, logs to agents/logs/
+python evaluate.py            # shared evaluation -> results/
+python -m scripts.make_convergence
+python viz.py --policy dp     # Pygame window (SPACE = new seed, N = next policy)
 ```
-
-Adjust these commands to match the actual command-line options and entry points in the repository.
 
 ## Training Configuration
 
@@ -85,11 +87,11 @@ The design report specifies the following initial settings:
 |---|---:|
 | Q-learning learning rate | 0.1 |
 | Q-learning exploration | 1.0 decayed to 0.05 |
-| REINFORCE learning rate | 0.01 |
+| REINFORCE learning rate | 0.02 (tuned; spec default 0.01) |
 | Value Iteration convergence threshold | 1e-6 |
 | Training episodes for Q-learning and REINFORCE | 5,000 per run |
 | Random seeds | 5 |
-| Evaluation episodes | 100 per seed |
+| Evaluation episodes | 100 per seed, seeds 1000-1099 |
 
 These are design settings and may change as the implementation is tuned.
 
@@ -105,14 +107,22 @@ Each trained policy is evaluated greedily on 100 held-out episodes using fixed e
 
 ## Results
 
-Results have not yet been added. Fill in this table after running the experiments.
+Evaluation: greedy policy, 100 episodes on each of 5 held-out seeds (evaluation seeds 1000-1099, never used for training or tuning). Mean ± std across the 5 training seeds (5 blocks of 20 episodes for the random baseline). Produced by `python evaluate.py`.
 
 | Method | Average reward | Success rate | Fuel-out rate | Training time (s) |
 |---|---:|---:|---:|---:|
-| Value Iteration | TBD | TBD | TBD | TBD |
-| Q-learning | TBD | TBD | TBD | TBD |
-| REINFORCE | TBD | TBD | TBD | TBD |
-| Random baseline | TBD | TBD | TBD | N/A |
+| Value Iteration | 77.39 ± 0.00 | 91.0% ± 0.0 | 0.0% | 0.03 |
+| Q-learning | -0.24 ± 34.89 | 40.0% ± 20.1 | 43.8% | 0.25 |
+| REINFORCE | 48.21 ± 14.34 | 78.8% ± 8.5 | 7.6% | 1.55 |
+| Q-learning (20,000 episodes) | 54.62 ± 7.99 | 75.6% ± 5.7 | 11.2% | 1.23 |
+| Random baseline | -62.18 ± 0.35 | 0.0% ± 0.0 | 64.0% | N/A |
+
+Notes:
+- The DP reference of 92.6% in `docs/ENV_API.md` is on seeds 0-999. On seeds 1000-1099 DP scores 91.0%.
+- Q-learning at the specified 5,000 episodes has not converged (see `docs/figures/convergence.png`). The 20,000-episode row is a sensitivity check, not the specified run.
+- Hyperparameters were chosen on validation seeds 500-599 (`python -m scripts.tune_rl`, results in `agents/tuned_config.json`).
+
+![Training convergence](docs/figures/convergence.png)
 
 ## Limitations
 
