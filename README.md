@@ -137,7 +137,7 @@ Notes:
 |---|---|
 | Kerolos Nader | Environment design and implementation (`env.py`), Dynamic Programming / Value Iteration (`agents/dp.py`), figures, and teammate documentation (`docs/ENV_API.md`) |
 | Youssef Moharm | Q-learning (`agents/qlearning.py`), REINFORCE policy gradient (`agents/reinforce.py`), and training logs |
-| Rehab Ali | Evaluation protocol (`evaluate.py`), plots and convergence curves, Pygame visualization (`viz.py`), and report sections 5 to 7 |
+| Rodina Hassan | Evaluation protocol (`evaluate.py`), plots and convergence curves, Pygame visualization (`viz.py`), and report sections 5 to 7 |
 
 ## License
 
