@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuel Navigator 3D</title>
+<style>
+html, body { margin: 0; height: 100%; background: #14161d; font-family: system-ui, sans-serif; color: #e6e8ef; overflow: hidden; }
+#c { position: fixed; inset: 0; }
+#hud { position: fixed; left: 16px; top: 14px; background: rgba(24, 26, 33, 0.85); padding: 12px 16px; border-radius: 12px; font-size: 14px; line-height: 1.6; display: none; }
+#menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10, 12, 18, 0.55); }
+.card { background: #22252f; border-radius: 16px; padding: 28px 32px; width: 340px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4); }
+h1 { margin: 0 0 4px; font-size: 26px; font-weight: 600; letter-spacing: 0.5px; }
+.sub { color: #9aa0b4; font-size: 13px; margin-bottom: 20px; }
+.row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; font-size: 15px; }
+button { background: #34405c; color: #e6e8ef; border: 0; border-radius: 10px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
+button:hover { background: #42527a; }
+button.primary { background: #2e9a55; width: 100%; padding: 12px; font-size: 16px; margin-top: 14px; }
+button.primary:hover { background: #37b364; }
+select { background: #2c3040; color: #e6e8ef; border: 0; border-radius: 8px; padding: 6px 10px; font-size: 14px; }
+#menuBtn { position: fixed; right: 16px; top: 14px; display: none; }
+#banner { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); font-size: 32px; font-weight: 600; display: none; padding: 14px 28px; border-radius: 14px; background: rgba(10, 12, 18, 0.85); text-align: center; }
+</style>
+</head>
+<body>
+<div id="c"></div>
+<div id="hud"></div>
+<button id="menuBtn">Menu</button>
+<div id="banner"></div>
+<div id="menu"><div class="card">
+  <h1>FUEL NAVIGATOR</h1>
+  <div class="sub">3D preview · path replay</div>
+  <div class="row"><span>Character</span><span><button id="prevChar">&lt;</button> <span id="charName">Robot</span> <button id="nextChar">&gt;</button></span></div>
+  <div class="row"><span>Speed</span><select id="speed"><option value="0.9">Slow</option><option value="0.5" selected>Normal</option><option value="0.25">Fast</option></select></div>
+  <button class="primary" id="startBtn">Start</button>
+  <div class="sub" style="margin: 14px 0 0; font-size: 12px;">Drag to orbit · scroll to zoom</div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// Layout (same as env.py): 8x8 grid, rows top to bottom, cols left to right.
+const WALLS = [[1,3],[2,3],[3,5],[4,2],[5,5],[6,3]];
+const HAZ = [[1,5],[3,1],[4,6],[6,5]];
+const COLL = [[1,4],[2,6],[5,1]];
+const REC = [[3,4],[5,6]];
+const GOAL = [7,7];
+// Recorded DP path for seed 1000 (14 steps, goal reached, fuel 8 at the end, reward 92).
+const PATH = [[0,0],[0,1],[0,2],[0,3],[0,4],[1,4],[2,4],[3,4],[4,4],[5,4],[6,4],[7,4],[7,5],[7,6],[7,7]];
+const CHARACTERS = ["Robot"];
+
+const key = (r, c) => r + ',' + c;
+const wallS = new Set(WALLS.map(p => key(p[0], p[1])));
+const hazS = new Set(HAZ.map(p => key(p[0], p[1])));
+const recS = new Set(REC.map(p => key(p[0], p[1])));
+const collS = new Set(COLL.map(p => key(p[0], p[1])));
+const goalK = key(GOAL[0], GOAL[1]);
+
+// ---------- scene ----------
+const container = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio || 1);
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x14161d);
+const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(8.5, 10.5, 10.5);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0, 0);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI / 2.1;
+controls.update();
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+sun.position.set(5, 12, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -7; sun.shadow.camera.right = 7;
+sun.shadow.camera.top = 7; sun.shadow.camera.bottom = -7;
+scene.add(sun);
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x1b1e29, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.17;
+ground.receiveShadow = true;
+scene.add(ground);
+
+function M(geom, color, x, y, z, o) {
+  o = o || {};
+  const m = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({
+    color: color, roughness: 0.55, metalness: 0.05,
+    emissive: o.e || 0x000000, emissiveIntensity: o.ei || 0
+  }));
+  m.position.set(x, y, z);
+  m.castShadow = !!o.cast;
+  m.receiveShadow = true;
+  return m;
+}
+
+const coinMeshes = {};
+let flagMesh = null;
+for (let r = 0; r < 8; r++) {
+  for (let c = 0; c < 8; c++) {
+    const x = c - 3.5, z = r - 3.5, k = key(r, c);
+    let floor = (r + c) % 2 === 0 ? 0x3d4356 : 0x363b4d;
+    if (k === goalK) floor = 0x2e9a55;
+    else if (hazS.has(k)) floor = 0xb83a3a;
+    else if (recS.has(k)) floor = 0x2f6fc0;
+    scene.add(M(new THREE.BoxGeometry(0.96, 0.16, 0.96), floor, x, -0.08, z));
+
+    if (wallS.has(k)) {
+      scene.add(M(new THREE.BoxGeometry(0.96, 1.2, 0.96), 0x6b7289, x, 0.6, z, { cast: true }));
+    } else if (hazS.has(k)) {
+      const spike = M(new THREE.ConeGeometry(0.3, 0.8, 4), 0xff5a4f, x, 0.4, z, { cast: true, e: 0x551010, ei: 0.3 });
+      spike.rotation.y = Math.PI / 4;
+      scene.add(spike);
+    } else if (recS.has(k)) {
+      scene.add(M(new THREE.CylinderGeometry(0.28, 0.32, 0.5, 20), 0x2f6fc0, x, 0.25, z, { cast: true, e: 0x1d4f8f, ei: 0.4 }));
+      scene.add(M(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 20), 0x9fd0ff, x, 0.52, z, { e: 0x9fd0ff, ei: 0.8 }));
+    } else if (collS.has(k)) {
+      const coin = M(new THREE.CylinderGeometry(0.22, 0.22, 0.07, 28), 0xf2c039, x, 0.42, z, { cast: true, e: 0x553300, ei: 0.3 });
+      coin.userData.baseY = 0.42;
+      coinMeshes[k] = coin;
+      scene.add(coin);
+    } else if (k === goalK) {
+      scene.add(M(new THREE.CylinderGeometry(0.035, 0.035, 1.3, 10), 0xe8ecef, x - 0.15, 0.65, z, { cast: true }));
+      flagMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.3), new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+      flagMesh.position.set(x + 0.1, 1.15, z);
+      scene.add(flagMesh);
+    }
+  }
+}
+
+// Robot (placeholder for the chosen character)
+const robot = new THREE.Group();
+robot.add(M(new THREE.BoxGeometry(0.5, 0.5, 0.5), 0xeef1f6, 0, 0.4, 0, { cast: true }));
+robot.add(M(new THREE.SphereGeometry(0.07, 12, 12), 0x3b8bd4, -0.12, 0.47, 0.26));
+robot.add(M(new THREE.SphereGeometry(0.07, 12, 12), 0x3b8bd4, 0.12, 0.47, 0.26));
+robot.add(M(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 8), 0xc9d0dc, 0, 0.7, 0));
+robot.add(M(new THREE.SphereGeometry(0.06, 12, 12), 0xff5a4f, 0, 0.82, 0, { e: 0xff5a4f, ei: 0.6 }));
+scene.add(robot);
+
+const trailGroup = new THREE.Group();
+scene.add(trailGroup);
+
+// ---------- run state ----------
+let running = false, finished = false, idx = 0, t = 0, fuel = 15, reward = 0, coinsGot = 0, stepTime = 0.5;
+const hud = document.getElementById('hud');
+const banner = document.getElementById('banner');
+const menu = document.getElementById('menu');
+const menuBtn = document.getElementById('menuBtn');
+
+function cellPos(r, c) { return new THREE.Vector3(c - 3.5, 0, r - 3.5); }
+
+function addTrailDot(r, c) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10),
+    new THREE.MeshStandardMaterial({ color: 0xc9d0e6, emissive: 0x445577, emissiveIntensity: 0.5 }));
+  m.position.set(c - 3.5, 0.1, r - 3.5);
+  trailGroup.add(m);
+}
+
+function clearTrail() {
+  while (trailGroup.children.length) trailGroup.remove(trailGroup.children[0]);
+}
+
+function updateHUD() {
+  hud.style.display = 'block';
+  hud.innerHTML = '<b>Path replay</b> · Value Iteration<br>Seed 1000 · Steps ' + idx +
+    ' · Reward ' + reward.toFixed(0) + '<br>Fuel ' + fuel + '/15 · Coins ' + coinsGot + '/3';
+}
+
+function resetRun() {
+  running = false; finished = false;
+  idx = 0; t = 0; fuel = 15; reward = 0; coinsGot = 0;
+  clearTrail();
+  Object.values(coinMeshes).forEach(m => { m.visible = true; });
+  const p = PATH[0];
+  robot.position.copy(cellPos(p[0], p[1]));
+  addTrailDot(p[0], p[1]);
+  banner.style.display = 'none';
+  updateHUD();
+}
+
+function advanceStep() {
+  idx++;
+  t = 0;
+  const [r, c] = PATH[idx];
+  const k = key(r, c);
+  fuel = (recS.has(k)) ? 15 : fuel - 1;
+  reward += -1;
+  if (coinMeshes[k] && coinMeshes[k].visible) {
+    coinMeshes[k].visible = false;
+    coinsGot++;
+    reward += 5;
+  }
+  addTrailDot(r, c);
+  if (idx === PATH.length - 1) {
+    reward += 101; // goal replaces the step cost and gives +100
+    finished = true;
+    running = false;
+    banner.innerHTML = 'GOAL REACHED<br><span style="font-size:18px;font-weight:400">Fuel left ' + fuel + ' · Reward ' + reward.toFixed(0) + '</span>';
+    banner.style.display = 'block';
+  }
+  updateHUD();
+}
+
+function startRun() {
+  if (finished) resetRun();
+  stepTime = parseFloat(document.getElementById('speed').value);
+  running = true;
+  menu.style.display = 'none';
+  menuBtn.style.display = 'block';
+  banner.style.display = 'none';
+  updateHUD();
+}
+
+// ---------- menu wiring ----------
+document.getElementById('startBtn').onclick = startRun;
+menuBtn.onclick = () => { running = false; menu.style.display = 'flex'; };
+let charIdx = 0;
+function showChar() { document.getElementById('charName').textContent = CHARACTERS[charIdx]; }
+document.getElementById('prevChar').onclick = () => { charIdx = (charIdx - 1 + CHARACTERS.length) % CHARACTERS.length; showChar(); };
+document.getElementById('nextChar').onclick = () => { charIdx = (charIdx + 1) % CHARACTERS.length; showChar(); };
+document.getElementById('speed').onchange = e => { stepTime = parseFloat(e.target.value); };
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---------- loop ----------
+resetRun();
+let last = performance.now();
+function animate() {
+  requestAnimationFrame(animate);
+  const now = performance.now();
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  const sec = now / 1000;
+
+  if (running && !finished) {
+    t += dt / stepTime;
+    if (t >= 1) advanceStep();
+  }
+  if (idx < PATH.length - 1 && !finished) {
+    const a = cellPos(PATH[idx][0], PATH[idx][1]);
+    const b = cellPos(PATH[idx + 1][0], PATH[idx + 1][1]);
+    const e = t * t * (3 - 2 * t);
+    robot.position.lerpVectors(a, b, running ? e : 0);
+    robot.position.y = running ? 0.18 * Math.sin(Math.PI * e) : 0;
+  } else {
+    const p = PATH[PATH.length - 1];
+    robot.position.copy(cellPos(p[0], p[1]));
+  }
+
+  Object.values(coinMeshes).forEach(m => {
+    if (m.visible) m.position.y = m.userData.baseY + 0.05 * Math.sin(sec * 2);
+  });
+  if (flagMesh) flagMesh.rotation.y = Math.sin(sec * 1.5) * 0.25;
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
