@@ -25,6 +25,7 @@ sys.path.insert(0, HERE)
 import env as E  # noqa: E402
 from check_design import value_iteration  # noqa: E402  (reuses Value Iteration on the real P)
 from env import FuelNavigatorEnv, GAMMA  # noqa: E402
+from make_comparison import make_comparison  # noqa: E402
 from make_policy_figure import make_policy_map  # noqa: E402
 
 OUT = os.path.join(ROOT, "docs", "figures")
@@ -301,6 +302,7 @@ def main():
     make_flowchart()
     make_pseudocode()
     make_policy_map()  # scripts/make_policy_figure.py (asserts the reported success rate)
+    make_comparison()  # scripts/make_comparison.py (reads results/results.json, checks the table)
     for name in sorted(os.listdir(OUT)):
         print("wrote", os.path.join("docs", "figures", name))
 
