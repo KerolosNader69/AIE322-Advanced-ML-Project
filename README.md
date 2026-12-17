@@ -2,12 +2,6 @@
 
 FuelQuest is a reinforcement learning project about navigating a stochastic grid world with a limited fuel supply. The agent must reach the goal while avoiding hazards, collecting rewards, and deciding when a detour to refuel is worthwhile.
 
-**Live demo:** https://refuel-reach.vercel.app (runs entirely in the browser)
-
-![The Value Iteration agent driving to the flag, slipping once and refuelling on the way](docs/figures/web_demo.gif)
-
-The web demo in `web/` ports the rules from `env.py` and Value Iteration from `agents/dp.py` to plain JavaScript. It reproduces the Python result exactly (41 sweeps, V(start) = 34.806), which `node tests/test_web_engine.js` checks. In the page you can watch the agent drive, switch to a random driver, see the policy arrows change as fuel drops, replay the 41 planning sweeps, and simulate 500 runs per agent.
-
 ## Project Overview
 
 The project compares three reinforcement learning methods in the same environment:
@@ -52,7 +46,6 @@ An episode ends when the agent reaches the goal, enters a hazard, runs out of fu
 │   └── reinforce.py        # REINFORCE policy gradient
 ├── evaluate.py             # Shared greedy evaluation for all methods (writes results/)
 ├── viz.py                  # Pygame grid, fuel gauge and agent path
-├── web/                    # Browser demo: engine.js (rules + Value Iteration), app.js, index.html
 ├── scripts/
 │   ├── tune_rl.py          # Hyperparameter search on validation seeds
 │   └── make_convergence.py # Convergence plot from training logs
@@ -84,8 +77,6 @@ python -m agents.reinforce    # REINFORCE, logs to agents/logs/
 python evaluate.py            # shared evaluation -> results/
 python -m scripts.make_convergence
 python viz.py --policy dp     # Pygame window (SPACE = new seed, N = next policy)
-python -m http.server -d web  # web demo at http://localhost:8000
-node tests/test_web_engine.js # web engine matches the Python DP
 ```
 
 ## Training Configuration
