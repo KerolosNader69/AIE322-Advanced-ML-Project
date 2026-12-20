@@ -22,7 +22,9 @@ Tested with: Python 3.13.3, ursina 8.3.0, Panda3D 1.10.16, PyInstaller 6.22.3, n
 ```
 
 Optional flags (used for testing): `--policy dp|qlearning|reinforce`, `--seed N`, `--autostart`,
-`--exit-on-end`, `--screenshot out.png`, `--menu-screenshot out.png`.
+`--exit-on-end`, `--screenshot out.png`, `--menu-screenshot out.png`, `--page menu|characters`,
+`--size 1920x1080` (window size), `--focus <row>` (focused menu row), `--player <name>` (selected player),
+`--shot-delay S` (seconds before `--menu-screenshot`).
 
 ## 3. Build command
 
@@ -45,10 +47,29 @@ pyinstaller --noconfirm --onefile --windowed --collect-all ursina --collect-all 
 
 With the virtual environment above, run it as
 `.venv_ursina/Scripts/python.exe -m PyInstaller <same arguments>`.
-The exe is written to `dist/ursina_app.exe` (about 113 MB with the current `assets/characters/`).
+The exe is written to `dist/ursina_app.exe`: **75.0 MB (75,011,215 bytes)** with the redesigned UI
+(it was 72.8 MB before; the UI fonts, shapes, backgrounds and 512 px portraits add about 2.2 MB).
 PyInstaller also creates `build/` and `ursina_app.spec`; they can be deleted or ignored.
 
-`env.py` and `agents/` are bundled automatically, because `ursina_app.py` imports them.
+`env.py`, `agents/`, `ui_kit.py` and `ui_screens.py` are bundled automatically, because `ursina_app.py`
+imports them. Everything under `assets/` (including the new `assets/ui/`) goes in through `--add-data`.
+
+## 3b. UI assets (menus and Characters page)
+
+The menus are drawn by `ui_screens.py` with the widgets in `ui_kit.py`. Their files live in `assets/ui/`:
+
+| Folder | Contents | Made by |
+|---|---|---|
+| `assets/ui/fonts/` | Rajdhani-Bold, Rajdhani-SemiBold (display), Barlow-Regular / Medium / SemiBold (body), with `Rajdhani-OFL.txt` and `Barlow-OFL.txt` | downloaded from the official Google Fonts repo (github.com/google/fonts, `ofl/rajdhani`, `ofl/barlow`); SIL Open Font License 1.1; about 1.1 MB |
+| `assets/ui/shapes/` | rounded-rect / outline / shadow / glow 9-slices, circle, ring, chevron icon | `tools/make_ui_assets.py` |
+| `assets/ui/bg/` | gradient, vignette, film grain, grid, soft spot light | `tools/make_ui_assets.py` |
+| `assets/ui/sfx/` | two quiet UI ticks (menu only, never while a character sound plays) | `tools/make_ui_assets.py` |
+| `assets/ui/portraits/` | 512 x 512 copies of the six character PNGs for the menus (fit inside a transparent square, centred, no crop, LANCZOS) | `tools/make_ui_assets.py` from `../characters_original/` |
+
+Regenerate them with `python tools/make_ui_assets.py` (`--portrait-size 768` for bigger portraits).
+The in-game sprites in `assets/characters/` (256 px) are untouched. A PNG dropped into an
+`assets/characters/` folder next to the exe still wins over the bundled portrait, and a missing UI asset
+or font only prints a warning (Ursina's default font is the fallback).
 
 ## 4. Characters
 
@@ -97,3 +118,14 @@ used as the chaser sprite; the page shows only the paired enemy of the selected 
 | `python ursina_app.py` (menu appears) | yes, menu screenshot checked |
 | Live DP, seed 1000, from source | `outcome=goal steps=14 reward=92` |
 | Live DP, seed 1000, inside `dist/ursina_app.exe` | `outcome=goal steps=14 reward=92`, exit code 0 |
+
+UI redesign (2026-12-20):
+
+| Check | Result |
+|---|---|
+| `python -m pytest -q` | 18 passed |
+| `python check_pairing.py` | PASS on every line |
+| `python check_ursina_logic.py` | goal, 14 steps, reward 92 |
+| Keyboard test through `app.input()` (menu rows, Characters page, sound stop-then-play, selection kept after Back, game keys, quit) | 35 / 35 passed |
+| Missing player PNG / enemy PNG / sound | Robot, orange circle / sphere, warning only |
+| `dist/ursina_app.exe` (menu, Characters page, game) | new fonts and images shown, exit code 0, 75.0 MB |

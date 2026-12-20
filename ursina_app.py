@@ -1,7 +1,8 @@
 """Fuel Navigator 3D: the final live game, built with Ursina.
 
-A main menu (Start, Policy, Seed, Speed, Path trail, Chaser, Characters, Quit) and a separate Characters
-page lead to a 3D board. The chosen
+A main menu (Start, Characters, Quit + a Settings card: Policy, Seed, Speed, Path trail, Chaser) and a
+separate Characters page lead to a 3D board. The menus are drawn by ui_screens.py / ui_kit.py over a
+designed backdrop; the board is hidden until the game starts. The chosen
 policy plays ONE live greedy episode: every move is a real call to FuelNavigatorEnv.step(agent.act(s)).
 Reward, fuel, coins and the final outcome shown in the HUD and banner come straight from env.step()
 (its reward, the decoded state and info["outcome"]); the UI never recalculates a rule.
@@ -20,6 +21,8 @@ Run from the project root:  python ursina_app.py
 Options for testing:        --policy dp|qlearning|reinforce  --seed N  --autostart  --exit-on-end
                             --screenshot out.png  (saves a frame after the episode ends, then exits)
                             --page characters --menu-screenshot out.png  (screenshot of that page)
+                            --size 1920x1080  --focus seed  --player DanAdam  (window size, focused menu
+                            row and selected player, handy for screenshots)
 Build the Windows exe:      see build_exe.md
 """
 import argparse
@@ -47,13 +50,16 @@ from ursina import (Entity, Text, Button, Ursina, Vec2, Vec3, camera, color, win
 from ursina.shaders import lit_with_shadows_shader, unlit_shader  # noqa: E402
 from ursina.models.procedural.cone import Cone  # noqa: E402
 from ursina.models.procedural.cylinder import Cylinder  # noqa: E402
+import ui_kit as K  # noqa: E402  (theme, fonts, widgets, motion)
+import ui_screens  # noqa: E402  (main menu + Characters page + backdrop + showroom)
 
 N = E.GRID_SIZE
 VOLUME = 0.6   # volume of the character sound on the Characters page (0 to 1)
 CHASE_LAG = 3  # the chaser stays this many path steps behind the agent
 POLICIES = [("dp", "Value Iteration (DP)"), ("qlearning", "Q-learning"), ("reinforce", "REINFORCE")]
 SPEEDS = [("Slow", 2), ("Normal", 4), ("Fast", 8)]  # steps per second
-ROWS = ["start", "policy", "seed", "speed", "trail", "chaser", "characters", "quit"]
+# keyboard focus order = the order on screen: the three big buttons, then the Settings card
+ROWS = ["start", "characters", "quit", "policy", "seed", "speed", "trail", "chaser"]
 OUTCOME_TEXT = {"goal": "GOAL REACHED", "hazard": "HAZARD", "no_fuel": "OUT OF FUEL",
                 "timeout": "TIME LIMIT"}
 OUTCOME_COLOR = {"goal": "#5cd67a", "hazard": "#ff5a5a", "no_fuel": "#ffb347", "timeout": "#9aa7c7"}
@@ -244,6 +250,24 @@ def load_texture(path):
     return _tex_cache[path]
 
 
+def ui_portrait_file(fname, sprite_path):
+    """Texture for the menus: the high-resolution copy in assets/ui/portraits/ (made by
+    tools/make_ui_assets.py), unless the user dropped a replacement sprite next to the exe, or no copy
+    exists; then the sprite itself. Mipmapped, so it stays sharp when scaled down."""
+    path = sprite_path
+    override = FROZEN and os.path.dirname(os.path.dirname(os.path.dirname(sprite_path))) == EXE_DIR
+    if not override:
+        path = find_asset_file("assets/ui/portraits/" + fname) or sprite_path
+    return K.file_texture(path, "mipmap")
+
+
+def ui_portrait(name):
+    """Menu portrait of a player, or None when its PNG is missing (the Robot placeholder is used then)."""
+    fname = CHARACTERS[name]["file"]
+    path = find_character_file(fname)
+    return ui_portrait_file(fname, path) if path else None
+
+
 def make_sprite(path):
     """A PNG standing on the cell as a camera-facing billboard."""
     return Entity(model="quad", texture=load_texture(path), billboard=True, shader=unlit_shader,
@@ -394,7 +418,8 @@ class Game(Entity):
         self.sun = sun
         # a big dark ground so the board does not float in the void
         with lit_scope():
-            Entity(model="cube", color=hexc("#1c1f29"), position=(0, -0.45, 0), scale=(N + 3, 0.5, N + 3))
+            self.ground = Entity(model="cube", color=hexc("#1c1f29"), position=(0, -0.45, 0),
+                                 scale=(N + 3, 0.5, N + 3))
         sun.update_bounds(self.board)
         # camera orbit: the pivot sits at the board centre; the camera hangs behind it
         self.pivot = Entity(position=(0, 0, 0), rotation=(48, 0, 0))
@@ -417,126 +442,73 @@ class Game(Entity):
         self.chaser_vis = Car("#d93030", make_enemy(player))    # paired enemy: red car (the chaser)
         self.chaser_vis.enabled = False
 
-    # ------------------------------------------------------------ menu UI
-    ROW_Y0, ROW_DY = 0.25, 0.072
-
-    def _row_y(self, key):
-        return self.ROW_Y0 - ROWS.index(key) * self.ROW_DY
+    # ------------------------------------------------------------ menu UI (drawn by ui_screens.py)
+    def _ui_ctx(self):
+        """What the menu pages need from this module (they never import it: it usually runs as __main__)."""
+        from types import SimpleNamespace
+        return SimpleNamespace(CHARACTERS=CHARACTERS, PLAYERS=PLAYERS, POLICIES=POLICIES, SPEEDS=SPEEDS, ROWS=ROWS,
+                               find_character_file=find_character_file, enemy_for=enemy_for, warn=warn,
+                               Car=Car, ui_portrait=ui_portrait, ui_portrait_file=ui_portrait_file)
 
     def _build_menu(self):
-        ui = camera.ui
-        # full-screen dim (about 60% black) shared by the main menu and the Characters page
-        self.dim = Entity(parent=ui, model="quad", color=color.rgba32(0, 0, 0, 153), scale=(2.2, 1.3), z=0.5)
-        # ---------- main menu
-        self.menu_root = Entity(parent=ui)
-        Entity(parent=self.menu_root, model="quad", color=color.rgba32(12, 14, 20, 150), scale=(0.95, 0.92),
-               z=0.3)
-        Text(parent=self.menu_root, text="FUEL NAVIGATOR", position=(0, 0.40), origin=(0, 0), scale=2.4,
-             color=hexc("#ffcc1f"))
-        Text(parent=self.menu_root, text="3D live game", position=(0, 0.34), origin=(0, 0), scale=1.1,
-             color=hexc("#9aa7c7"))
-        # highlight bar sits BEHIND the texts and buttons (larger z = further from the camera)
-        self.hl = Entity(parent=self.menu_root, model="quad", color=hexc("#34527f"), scale=(0.84, 0.062), z=0.1)
-        self.row_label, self.row_value = {}, {}
-        self.menu_buttons = {}
-        names = {"policy": "Policy", "seed": "Seed", "speed": "Speed", "trail": "Path trail", "chaser": "Chaser"}
-        for key in ROWS:
-            y = self._row_y(key)
-            if key in ("start", "characters", "quit"):
-                label = {"start": "Start", "characters": "Characters", "quit": "Quit"}[key]
-                col = {"start": "#2f7de1", "characters": "#7a56c8", "quit": "#555a6b"}[key]
-                self.menu_buttons[key] = Button(parent=self.menu_root, text=label, position=(0, y),
-                                                scale=(0.3, 0.05), color=hexc(col),
-                                                on_click=(lambda k=key: self._activate(k)))
-                continue
-            self.row_label[key] = Text(parent=self.menu_root, text=names[key], position=(-0.38, y),
-                                       origin=(-0.5, 0), scale=1.2, color=hexc("#c9d1e6"))
-            Button(parent=self.menu_root, text="-", position=(-0.06, y), scale=(0.045, 0.045),
-                   color=hexc("#3b4258"), on_click=(lambda k=key: self._change(k, -1)))
-            # the value itself is a button too: clicking it cycles to the next value
-            self.row_value[key] = Button(parent=self.menu_root, text="", position=(0.16, y), scale=(0.34, 0.045),
-                                         color=hexc("#2a3042"), on_click=(lambda k=key: self._change(k, +1)))
-            Button(parent=self.menu_root, text="+", position=(0.38, y), scale=(0.045, 0.045),
-                   color=hexc("#3b4258"), on_click=(lambda k=key: self._change(k, +1)))
-        Text(parent=self.menu_root, origin=(0, 0), position=(0, -0.40), scale=0.85, color=hexc("#9aa7c7"),
-             text="UP/DOWN move   LEFT/RIGHT change   ENTER select   ESC quit")
-        self.menu_root_pos = {k: self._row_y(k) for k in ROWS}
-        # ---------- Characters page (replaces the main menu while open)
-        self.char_root = Entity(parent=ui, enabled=False)
-        Text(parent=self.char_root, text="CHARACTERS", position=(0, 0.40), origin=(0, 0), scale=2.4,
-             color=hexc("#ffcc1f"))
-        Text(parent=self.char_root, text="choose your player", position=(0, 0.34), origin=(0, 0), scale=1.1,
-             color=hexc("#9aa7c7"))
-        self.char_img = Entity(parent=self.char_root, model="quad", position=(0, 0.06), scale=(0.52, 0.52))
-        self.char_robot = Entity(parent=self.char_root, position=(0, 0.06), enabled=False)  # UI robot placeholder
-        Entity(parent=self.char_robot, model="quad", color=hexc("#8fa3c9"), scale=(0.26, 0.24), y=-0.04)
-        for sx in (-1, 1):
-            Entity(parent=self.char_robot, model="circle", color=hexc("#ffffff"), scale=0.07, position=(0.06 * sx, 0, -0.01))
-            Entity(parent=self.char_robot, model="circle", color=hexc("#101010"), scale=0.035, position=(0.06 * sx, 0, -0.02))
-        Entity(parent=self.char_robot, model="quad", color=hexc("#5c6a8a"), scale=(0.015, 0.1), y=0.13)
-        Entity(parent=self.char_robot, model="circle", color=hexc("#ff4040"), scale=0.04, y=0.19)
-        # paired enemy: about 40% of the player's size, to the right of the player and below the Next button
-        self.enemy_pos = (0.45, -0.12)
-        self.enemy_size = 0.52 * 0.4
-        self.enemy_img = Entity(parent=self.char_root, model="quad", position=self.enemy_pos,
-                                scale=(self.enemy_size, self.enemy_size))
-        self.enemy_circle = Entity(parent=self.char_root, model="circle", color=hexc("#ff8a1f"),
-                                   position=self.enemy_pos, scale=self.enemy_size, enabled=False)
-        self.enemy_label = Text(parent=self.char_root, text="", position=(self.enemy_pos[0], -0.25),
-                                origin=(0, 0), scale=1.0, color=hexc("#ffb347"))
-        self.char_name = Text(parent=self.char_root, text="", position=(0, -0.24), origin=(0, 0), scale=2.4,
-                              color=color.white)
-        self.char_note = Text(parent=self.char_root, text="", position=(0, -0.30), origin=(0, 0), scale=1.0,
-                              color=hexc("#9aa7c7"))
-        Button(parent=self.char_root, text="Prev", position=(-0.42, 0.06), scale=(0.16, 0.07),
-               color=hexc("#3b4258"), on_click=lambda: self._cycle_player(-1))
-        Button(parent=self.char_root, text="Next", position=(0.42, 0.06), scale=(0.16, 0.07),
-               color=hexc("#3b4258"), on_click=lambda: self._cycle_player(+1))
-        Button(parent=self.char_root, text="Back", position=(0, -0.38), scale=(0.3, 0.055),
-               color=hexc("#2f7de1"), on_click=lambda: self.show_menu())
-        Text(parent=self.char_root, origin=(0, 0), position=(0, -0.45), scale=0.85, color=hexc("#9aa7c7"),
-             text="LEFT/RIGHT change   ENTER or ESC back")
+        ctx = self._ui_ctx()
+        self.tweens = K.Tweens()
+        self.sfx = K.Sfx(volume=0.16, muted_while=self._sound_playing)
+        self.backdrop = ui_screens.Backdrop()
+        self.showroom = ui_screens.Showroom(self.backdrop, ctx)
+        self.menu_screen = ui_screens.MenuScreen(self, ctx)
+        self.char_screen = ui_screens.CharactersScreen(self, ctx)
+        self.showroom.ui_x_fn = self.backdrop.spot_x_fn = self.menu_screen.hero_ui_x
+        self.menu_root, self.char_root = self.menu_screen, self.char_screen
+        self.char_root.enabled = False
+        # full-screen fade used between the menus and the game (in front of everything, larger z = further)
+        self.fade = Entity(parent=camera.ui, model="quad", color=K.rgba("bg"), scale=(20, 2), z=-20)
+        K.set_alpha_scale(self.fade, 0.0)
+        self.fade.enabled = False
         self._refresh_menu()
         self._refresh_chars()
 
     def _refresh_menu(self):
-        v = self.row_value
-        v["policy"].text = POLICIES[self.policy_i][1]
-        v["seed"].text = str(self.seed)
-        v["speed"].text = f"{SPEEDS[self.speed_i][0]} ({SPEEDS[self.speed_i][1]} steps/s)"
-        v["trail"].text = "On" if self.trail_on else "Off"
-        v["chaser"].text = "On" if self.chaser_on else "Off"
-        self.hl.y = self._row_y(ROWS[self.row_i])
-        for i, key in enumerate(ROWS):
-            if key in self.row_label:
-                self.row_label[key].color = color.white if i == self.row_i else hexc("#c9d1e6")
+        self.menu_screen.refresh()
 
     # characters page ----------------------------------------------
     def _refresh_chars(self):
-        name = PLAYERS[self.player_i]
-        path = find_character_file(CHARACTERS[name]["file"])
-        if path:
-            self.char_img.texture = load_texture(path)
-            self.char_img.color = color.white
-            self.char_img.enabled, self.char_robot.enabled = True, False
-            self.char_note.text = f"{self.player_i + 1} / {len(PLAYERS)}   -   your player"
-        else:
-            self.char_img.enabled, self.char_robot.enabled = False, True
-            self.char_note.text = (f"{self.player_i + 1} / {len(PLAYERS)}   -   image missing, "
-                                   "the placeholder Robot is used")
-        self.char_name.text = name
-        # the paired enemy, straight from the CHARACTERS table (display name + file)
-        ename, efile = enemy_for(name)
-        epath = find_character_file(efile)
-        if epath:
-            self.enemy_img.texture = load_texture(epath)
-            self.enemy_img.color = color.white
-            self.enemy_img.enabled, self.enemy_circle.enabled = True, False
-        else:
-            warn(f"enemy '{ename}' (chaser for '{name}'): file '{efile}' not found in assets/characters/, "
-                 "using a plain orange sphere")
-            self.enemy_img.enabled, self.enemy_circle.enabled = False, True
-        self.enemy_label.text = f"Enemy: {ename}"
+        self.char_screen.refresh()
+        self.showroom.set_player(PLAYERS[self.player_i])
+
+    def _sound_playing(self):
+        s = self._sound
+        try:
+            return s is not None and bool(getattr(s, "playing", False))
+        except Exception:
+            return False
+
+    def _page_in(self, root, dx):
+        """Fade + slide a page in (about 0.25 s, ease-out)."""
+        def step(t):
+            K.set_alpha_scale(root, t)
+            root.x = dx * (1 - t)
+        self.tweens.add("page", 0.26, step)
+
+    def _fade_from_dark(self, duration=0.35):
+        self.fade.enabled = True
+
+        def step(t):
+            K.set_alpha_scale(self.fade, 1 - t)
+
+        def done():
+            self.fade.enabled = False
+        self.tweens.add("fade", duration, step, K.ease_in_out_cubic, done)
+
+    def _sync_world(self):
+        """Menus show the designed backdrop + showroom; the game shows the board. Never both."""
+        in_ui = self.mode in ("menu", "characters")
+        for e, on in ((self.board, not in_ui), (self.ground, not in_ui), (self.agent_vis, not in_ui),
+                      (self.backdrop, in_ui), (self.showroom, self.mode == "menu")):
+            if e is not None and e.enabled != on:
+                e.enabled = on
+        if in_ui and self.chaser_vis is not None and self.chaser_vis.enabled:
+            self.chaser_vis.enabled = False
 
     def _cycle_player(self, d):
         """Prev / Next: the shown character becomes the player character right away."""
@@ -570,6 +542,8 @@ class Game(Entity):
         self.menu_root.enabled = False
         self.char_root.enabled = True
         self._refresh_chars()
+        self._sync_world()
+        self._page_in(self.char_root, 0.05)
 
     # menu actions -----------------------------------------------
     def _change(self, key, d):
@@ -623,21 +597,28 @@ class Game(Entity):
     # ------------------------------------------------------------ mode switches
     def show_menu(self):
         self._stop_sound()
+        prev = self.mode
         self.mode = "menu"
         self._clear_episode()
-        self.dim.enabled = True
         self.menu_root.enabled = True
         self.char_root.enabled = False
         self.hud_root.enabled = False
         self._refresh_menu()
+        self._sync_world()
+        if prev in ("play", "training"):
+            K.set_alpha_scale(self.menu_root, 1.0)
+            self.menu_root.x = 0
+            self._fade_from_dark()
+        else:
+            self._page_in(self.menu_root, -0.05 if prev == "characters" else 0.0)
 
     def start_game(self):
         self._stop_sound()
         key = POLICIES[self.policy_i][0]
         self.menu_root.enabled = False
         self.char_root.enabled = False
-        self.dim.enabled = False
         self.hud_root.enabled = True
+        from_menu = self.mode in ("menu", "characters")
         self.banner.enabled = self.banner_sub.enabled = self.banner_bg.enabled = False
         self._clear_episode()
         if policy_ready(key):
@@ -649,6 +630,9 @@ class Game(Entity):
             self.center_msg.enabled = True
             self.hud.text = ""
             self._train_at = pytime.perf_counter() + 0.15
+        self._sync_world()                 # board back on, backdrop + showroom off
+        if from_menu:
+            self._fade_from_dark(0.4)
 
     def _begin_episode(self):
         """Reset the env with this seed and start stepping live."""
@@ -743,10 +727,9 @@ class Game(Entity):
         self._ft = now
         for car in (self.agent_vis, self.chaser_vis):
             car.moving = False
+        self._sync_world()
         if self.mode in ("menu", "characters"):
-            self.pivot.rotation_y += 4 * 0.016 * 3  # slow showcase spin behind the menus
-            self._tick_cars(dt)
-            return
+            return                     # the board is hidden behind the designed backdrop while in the menus
         if self.mode == "training":
             if now >= self._train_at:
                 get_policy(POLICIES[self.policy_i][0])
@@ -836,13 +819,18 @@ class Game(Entity):
     def _menu_key(self, key):
         if key == "up arrow":
             self.row_i = (self.row_i - 1) % len(ROWS)
+            self.sfx.play("move")
         elif key == "down arrow":
             self.row_i = (self.row_i + 1) % len(ROWS)
+            self.sfx.play("move")
         elif key in ("left arrow", "right arrow"):
             k = ROWS[self.row_i]
-            if k in self.row_value:
+            if k in self.menu_screen.rows:          # the five settings (Policy, Seed, Speed, Path trail, Chaser)
                 self._change(k, -1 if key == "left arrow" else +1)
+                self.sfx.play("move")
         elif key == "enter":
+            if ROWS[self.row_i] in ("start", "characters"):
+                self.sfx.play("click")
             self._activate(ROWS[self.row_i])
         elif key == "escape":
             application.quit()
@@ -858,13 +846,32 @@ def main():
     ap.add_argument("--screenshot", default=None, help="save a PNG after the episode ends, then quit")
     ap.add_argument("--menu-screenshot", default=None, help="save a PNG of the menu, then quit")
     ap.add_argument("--page", choices=["menu", "characters"], default="menu", help="page to open first")
+    ap.add_argument("--size", default=None, help="window size, e.g. 1920x1080 (default: Ursina's choice)")
+    ap.add_argument("--focus", choices=ROWS, default=None, help="menu row focused at start (screenshots)")
+    ap.add_argument("--player", choices=PLAYERS, default=None, help="selected player at start (screenshots)")
+    ap.add_argument("--shot-delay", type=float, default=2.0, help="seconds before --menu-screenshot")
     args = ap.parse_args()
 
-    app = Ursina(title="Fuel Navigator 3D", borderless=False, vsync=True, development_mode=False)
+    kw = {}
+    if args.size:
+        w, h = (int(v) for v in args.size.lower().split("x"))
+        kw = {"size": (w, h), "position": (0, 0)}
+    app = Ursina(title="Fuel Navigator 3D", borderless=False, vsync=True, development_mode=False, **kw)
     application.asset_folder = __import__("pathlib").Path(BASE)
     window.exit_button.visible = False
     window.fps_counter.enabled = False
+    window.color = hexc("#0B0F1A")
+    K.configure(find_asset_file, warn)
+    K.setup_typography()
     game = Game(args)
+    if args.player:
+        game.player_i = PLAYERS.index(args.player)
+        game._make_visuals()
+        game._refresh_chars()
+        game._refresh_menu()
+    if args.focus:
+        game.row_i = ROWS.index(args.focus)
+        game.menu_screen.refresh(snap=True)
     if args.page == "characters":
         game.show_characters()
     if args.autostart:
@@ -876,7 +883,7 @@ def main():
             print("[ursina_app] menu screenshot saved:", args.menu_screenshot, flush=True)
             application.quit()
         from ursina import invoke
-        invoke(shot, delay=2.0)
+        invoke(shot, delay=args.shot_delay)
     app.run()
 
 
